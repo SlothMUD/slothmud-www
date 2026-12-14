@@ -1,0 +1,14 @@
+{{/* One page per help entry. data/help.json comes from scripts/build_docs.py */}}
+{{ range hugo.Data.help }}
+  {{ $.AddPage (dict
+    "path" .slug
+    "title" .title
+    "description" (printf "SlothMUD help: %s" .title)
+    "content" (dict "mediaType" "text/markdown" "value" "{{< help >}}")
+    "params" (dict
+      "category" .category "keys" .keys "html" .html
+      "showBreadcrumbs" true "showDate" false "showAuthor" false
+      "showReadingTime" false "showWordCount" false "showPagination" false
+    )
+  ) }}
+{{ end }}

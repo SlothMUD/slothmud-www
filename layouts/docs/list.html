@@ -1,0 +1,58 @@
+{{ define "main" }}
+<article>
+  <header>
+    <h1 class="mt-5 text-4xl font-extrabold text-neutral-900 dark:text-neutral">{{ .Title }}</h1>
+  </header>
+  <section class="flex flex-col max-w-full mt-6 prose dark:prose-invert">
+    <div>
+      <div class="article-content mb-20">
+        {{ .Content }}
+        <input id="help-filter" class="help-filter" type="search" placeholder="Find a help topic" aria-label="Find a help topic" autocomplete="off">
+        <p id="help-none" hidden>No topics match.</p>
+        <div id="help-common">
+          <h2>Common commands</h2>
+          <dl class="help-common">
+            {{ range hugo.Data.help_intro }}<dt>{{ .title }}</dt><dd>{{ .html | safeHTML }}</dd>{{ end }}
+          </dl>
+        </div>
+        {{ $pages := .RegularPages.ByTitle }}
+        {{ range slice "Commands and topics" "Spells" "Skills" "Songs" }}
+          {{ $group := where $pages "Params.category" . }}
+          <section class="help-group">
+            <h2 id="{{ . | urlize }}">{{ . }} <small>({{ len $group }})</small></h2>
+            <ul class="help-list">
+              {{- range $group }}
+              <li data-keys="{{ delimit .Params.keys " " }}"><a href="{{ .RelPermalink }}">{{ .Title }}</a></li>
+              {{- end }}
+            </ul>
+          </section>
+        {{ end }}
+      </div>
+    </div>
+  </section>
+</article>
+<script>
+  (() => {
+    const input = document.getElementById("help-filter");
+    const groups = [...document.querySelectorAll(".help-group")];
+    const apply = () => {
+      const words = input.value.toLowerCase().split(/\s+/).filter(Boolean);
+      let total = 0;
+      for (const group of groups) {
+        let shown = 0;
+        for (const item of group.querySelectorAll("li")) {
+          const text = (item.textContent + " " + item.dataset.keys).toLowerCase();
+          item.hidden = !words.every(word => text.includes(word));
+          if (!item.hidden) shown++;
+        }
+        group.hidden = shown === 0;
+        total += shown;
+      }
+      document.getElementById("help-common").hidden = words.length > 0;
+      document.getElementById("help-none").hidden = total > 0;
+    };
+    input.addEventListener("input", apply);
+    apply();
+  })();
+</script>
+{{ end }}

@@ -70,3 +70,38 @@ article section.prose > div:has(> .article-content) {
     overflow-wrap: anywhere;
   }
 }
+
+/* Docs: help entries */
+.article-content pre {
+  padding: 0;
+  background: none;
+  color: inherit;
+  font-size: 0.875rem;
+  line-height: 1.5;
+  overflow-x: auto;
+}
+.article-content .help-fields th { width: 9rem; font-weight: 600; }
+.article-content .help-fields tr + tr th { border-top: 1px solid var(--box-row-line); }
+.article-content .help-see {
+  padding-top: 0.9rem;
+  border-top: 1px solid var(--box-row-line);
+}
+
+/* Docs: topic list */
+.help-filter {
+  width: 100%;
+  padding: 0.6rem 0.9rem;
+  border: 1px solid var(--box-border);
+  border-radius: 0.5rem;
+  background: transparent;
+  color: inherit;
+}
+.article-content .help-common dd { margin: 0 0 0.6rem; padding: 0; }
+.article-content .help-common dt { margin: 0; }
+.article-content .help-list {
+  columns: 13rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.article-content .help-list li { margin: 0; padding: 0.15rem 0; break-inside: avoid; }
