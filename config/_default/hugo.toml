@@ -1,3 +1,6 @@
+# Menus, params, markup and language settings come from slothmud-theme
+_merge = "deep"
+
 baseURL = "https://www.slothmud.net/"    # Update per site (e.g. https://forum.slothmud.net/)
 title = "SlothMUD"                       # Site title
 languageCode = "en-us"
