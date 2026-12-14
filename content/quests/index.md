@@ -8,7 +8,7 @@ showWordCount: false
 showPagination: false
 ---
 
-<style>article td { overflow-wrap: break-word; } @media (max-width: 640px) { article table { font-size: 0.75rem; } article th, article td { padding-inline: 0.25rem !important; } }</style>
+<style>@media (max-width: 40rem) { article table { font-size: 0.75rem; } }</style>
 
 Quests in the Realm of Jord: who gives them, where to find them, and what you earn. Secret quests are only counted, not listed. Area names link to the [map](/maps/) when there is one, and items link to the [equipment list](https://eq.slothmud.net/).
 

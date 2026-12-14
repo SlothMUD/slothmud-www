@@ -1,0 +1,72 @@
+/* Solid boxes behind page text and tables so the background image doesn't
+   show through. Same look as the forum tables. Uses Blowfish's colour
+   variables so it follows the colour scheme and light/dark mode. */
+
+:root {
+  --box-border:   rgb(var(--color-neutral-300, 212 212 212));
+  --box-head-bg:  rgb(var(--color-neutral-800, 38 38 38));
+  --box-head-fg:  rgb(var(--color-neutral-50, 250 250 250));
+  --box-row-line: rgb(var(--color-neutral-200, 229 229 229));
+  --box-bg:       rgb(var(--color-neutral, 255 255 255));
+}
+
+html.dark {
+  --box-border:   rgb(var(--color-neutral-600, 82 82 82));
+  --box-head-bg:  rgb(var(--color-neutral-200, 229 229 229));
+  --box-head-fg:  rgb(var(--color-neutral-800, 38 38 38));
+  --box-row-line: rgb(var(--color-neutral-700, 64 64 64));
+  --box-bg:       rgb(var(--color-neutral-800, 38 38 38));
+}
+
+/* Page content box, full content width */
+article section.prose > div:has(> .article-content) {
+  width: 100%;
+  max-width: 100%;
+}
+
+.article-content {
+  max-width: none;
+  padding: 1.25rem 1.5rem;
+  border: 1px solid var(--box-border);
+  border-radius: 0.75rem;
+  background: var(--box-bg);
+}
+.article-content > :first-child,
+.article-content > style:first-child + * { margin-top: 0; }
+.article-content > :last-child { margin-bottom: 0; }
+
+/* Tables */
+.article-content table {
+  display: table;              /* Blowfish sets display: block, which shrinks tables */
+  width: 100%;
+  margin: 1rem 0 1.5rem;
+  border: 1px solid var(--box-border);
+  border-radius: 0.75rem;
+  border-collapse: separate;
+  border-spacing: 0;
+  overflow: hidden;            /* clips the corners to the radius */
+}
+
+.article-content th,
+.article-content td {
+  padding: 0.6rem 0.9rem !important;
+  text-align: left;
+  vertical-align: top;
+}
+
+.article-content thead th {
+  background: var(--box-head-bg);
+  color: var(--box-head-fg);
+}
+
+.article-content tbody tr + tr td { border-top: 1px solid var(--box-row-line); }
+.article-content tbody tr { border: 0; }
+
+@media (max-width: 40rem) {
+  .article-content { padding: 1rem 0.6rem; }
+  .article-content th,
+  .article-content td {
+    padding: 0.5rem 0.25rem !important;
+    overflow-wrap: anywhere;
+  }
+}
