@@ -1,0 +1,13 @@
+{{/* The Live section page is a page of its own, not a list of its child pages */}}
+{{ define "main" }}
+<article>
+  <header>
+    <h1 class="mt-5 text-4xl font-extrabold text-neutral-900 dark:text-neutral">{{ .Title }}</h1>
+  </header>
+  <section class="flex flex-col max-w-full mt-6 prose dark:prose-invert">
+    <div class="article-content mb-20">
+      {{ .Content }}
+    </div>
+  </section>
+</article>
+{{ end }}

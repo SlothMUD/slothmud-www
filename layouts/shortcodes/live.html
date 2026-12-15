@@ -1,0 +1,14 @@
+{{/* Live game data: tabs for every Live page, then the view named in the first
+  argument (who, groups, explorers, server, creatures or spells) */}}
+{{- $section := site.GetPage "/live" -}}
+{{- $current := .Page -}}
+<nav class="live-tabs" aria-label="Live pages">
+  {{- range slice $section | append $section.RegularPages.ByWeight }}
+  <a href="{{ .RelPermalink }}"{{ if eq .RelPermalink $current.RelPermalink }} aria-current="page"{{ end }}>{{ .LinkTitle }}</a>
+  {{- end }}
+</nav>
+<p class="live-status" id="live-status">Loading…</p>
+<div id="live-app" data-view="{{ .Get 0 }}"></div>
+{{- with resources.Get "js/live.js" | minify | fingerprint }}
+<script src="{{ .RelPermalink }}" integrity="{{ .Data.Integrity }}" defer></script>
+{{- end }}
