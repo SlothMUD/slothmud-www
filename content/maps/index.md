@@ -13,7 +13,7 @@ article th:first-child { min-width: 8rem; }
 article td:last-child { overflow-wrap: anywhere; }
 .hide-run-dots .run-dot { display: none; }
 /* Same orange as the Find button on the equipment site */
-.run-dot-toggle { padding: 0.2rem 0.8rem; border: 1px solid #bd4d28; border-radius: 0.4rem; background: #bd4d28; color: #fff; font-size: inherit; font-weight: 700; cursor: pointer; }
+.run-dot-toggle { padding: 0.2rem 0.8rem; border: 1px solid #bd4d28; border-radius: 0.4rem; background: #bd4d28; color: #fff; font-size: inherit; font-weight: 700; cursor: pointer; margin-right: 0.6rem; }
 .run-dot-toggle:hover { background: #93391e; border-color: #93391e; }
 html.dark .run-dot-toggle { background: #ec835d; border-color: #ec835d; }
 html.dark .run-dot-toggle:hover { background: #d9714c; border-color: #d9714c; }
