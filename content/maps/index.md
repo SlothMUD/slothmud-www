@@ -8,30 +8,128 @@ showWordCount: false
 showPagination: false
 ---
 
-<style>article th:first-child { min-width: 8rem; } article td:last-child { overflow-wrap: anywhere; } .hide-run-dots .run-dot { display: none; } .run-dot-toggle { padding: 0.3rem 0.8rem; border: 1px solid currentColor; border-radius: 0.4rem; font-size: 0.875rem; cursor: pointer; }</style>
+<style>
+article th:first-child { min-width: 8rem; }
+article td:last-child { overflow-wrap: anywhere; }
+.hide-run-dots .run-dot { display: none; }
+/* Same orange as the Find button on the equipment site */
+.run-dot-toggle { padding: 0.2rem 0.8rem; border: 1px solid #bd4d28; border-radius: 0.4rem; background: #bd4d28; color: #fff; font-size: inherit; font-weight: 700; cursor: pointer; }
+.run-dot-toggle:hover { background: #93391e; border-color: #93391e; }
+html.dark .run-dot-toggle { background: #ec835d; border-color: #ec835d; }
+html.dark .run-dot-toggle:hover { background: #d9714c; border-color: #d9714c; }
+/* Continent index in columns */
+.article-content > ul:first-of-type { columns: 9rem; column-gap: 2rem; }
+.article-content > ul:first-of-type li { margin: 0; break-inside: avoid; }
+.run-copy {
+  padding: 0.1rem 0.4rem;
+  border-radius: 0.4rem;
+  background: rgba(var(--color-primary-500), 0.12);
+  font-family: ui-monospace, Consolas, monospace;
+  font-size: 0.9em;
+  line-height: 1.9;
+  cursor: copy;
+  box-decoration-break: clone;
+  -webkit-box-decoration-break: clone;
+}
+.run-copy:hover, .run-copy:focus-visible { background: rgba(var(--color-primary-500), 0.25); outline: none; }
+.run-copy.copied { background: rgba(34, 197, 94, 0.3); }
+</style>
 
-<button type="button" class="run-dot-toggle" hidden>Hide the . before runs</button>
+<button type="button" class="run-dot-toggle" hidden>Hide the . before runs</button> Clicking a run will copy it.
 
 <script>
-  // Some players type runs with a leading "." (the speedwalk prefix) and some don't.
-  // The button shows or hides it; ?dots=off or ?dots=on keeps the choice in a bookmark.
+  // Runs are shown in boxes that copy to the clipboard when clicked. Notes in
+  // parentheses, like (Need Fly), stay outside the boxes and aren't copied.
+  // Some players type runs with a leading "." (the speedwalk prefix) and some
+  // don't: the button shows or hides it, ?dots=off or ?dots=on keeps the choice
+  // in a bookmark, and the copied text matches what's shown.
   document.addEventListener("DOMContentLoaded", () => {
     const article = document.querySelector("article");
     const button = document.querySelector(".run-dot-toggle");
-    const run = /(^|[;\s])\.(?=(?:\d*[neswud])+(?=[;\s]|$))/g;
-    for (const cell of article.querySelectorAll("td:last-child")) {
-      const walker = document.createTreeWalker(cell, NodeFilter.SHOW_TEXT);
-      const nodes = [];
-      while (walker.nextNode()) nodes.push(walker.currentNode);
-      for (const node of nodes) {
-        if (!run.test(node.textContent)) continue;
-        const span = document.createElement("span");
-        span.innerHTML = node.textContent
-          .replace(/&/g, "&amp;").replace(/</g, "&lt;")
-          .replace(run, '$1<span class="run-dot">.</span>');
-        node.replaceWith(...span.childNodes);
+    const run = /^\.((?:\d*[neswud])+)$/;
+    const dotsHidden = () => article.classList.contains("hide-run-dots");
+
+    const makeBox = commands => {
+      const box = document.createElement("span");
+      box.className = "run-copy";
+      box.tabIndex = 0;
+      box.setAttribute("role", "button");
+      box.title = "Copy this run";
+      commands.forEach((command, i) => {
+        if (i) box.append("; ");
+        const match = command.match(run);
+        if (match) {
+          const dot = document.createElement("span");
+          dot.className = "run-dot";
+          dot.textContent = ".";
+          box.append(dot, match[1]);
+        } else {
+          box.append(command);
+        }
+      });
+      const copy = async () => {
+        const text = commands.map(c => (dotsHidden() ? c.replace(run, "$1") : c)).join("; ");
+        try {
+          await navigator.clipboard.writeText(text);
+          box.classList.add("copied");
+          box.title = "Copied";
+          setTimeout(() => { box.classList.remove("copied"); box.title = "Copy this run"; }, 1200);
+        } catch {
+          box.title = "Could not copy";
+        }
+      };
+      box.addEventListener("click", copy);
+      box.addEventListener("keydown", e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); copy(); } });
+      return box;
+    };
+
+    // Split a cell into steps at ";", keeping links (like an item to use) with their step
+    const steps = cell => {
+      const out = [[]];
+      for (const node of cell.childNodes) {
+        if (node.nodeType !== Node.TEXT_NODE) { out[out.length - 1].push(node); continue; }
+        node.textContent.split(";").forEach((piece, i) => {
+          if (i) out.push([]);
+          if (piece) out[out.length - 1].push(document.createTextNode(piece));
+        });
       }
+      return out
+        .map(nodes => ({ nodes, text: nodes.map(n => n.textContent).join("").trim() }))
+        .filter(step => step.text);
+    };
+
+    for (const cell of article.querySelectorAll("td:last-child")) {
+      // Only cells with a run; cells like "recall / gate innkeeper" stay as they are
+      if (cell.querySelector("br, strong")) continue;
+      const parts = steps(cell);
+      const note = /^(\(.*?\)|From [^:]*:)\s*(.*)$/;
+      if (!parts.some(s => run.test(s.text.replace(note, "$2")))) continue;
+      cell.textContent = "";
+      let commands = [];
+      const flush = () => { if (commands.length) { cell.append(makeBox(commands), " "); commands = []; } };
+      const plain = nodes => { flush(); cell.append(...nodes, "; "); };
+      for (const step of parts) {
+        if (step.nodes.some(n => n.nodeType !== Node.TEXT_NODE)) {
+          // A step with a link stays as normal text, outside the boxes
+          plain(step.nodes.map(n => { if (n.nodeType === Node.TEXT_NODE) n.textContent = n.textContent.trim() ? n.textContent : " "; return n; }));
+          continue;
+        }
+        // Notes, like "(Need Fly)" or "From Balthazar (gatable):", aren't copied
+        let text = step.text;
+        let m;
+        while ((m = text.match(note))) {
+          flush();
+          const span = document.createElement("span");
+          span.className = "run-note";
+          span.textContent = m[1];
+          cell.append(span, " ");
+          text = m[2];
+        }
+        if (text) commands.push(text);
+      }
+      flush();
     }
+
     const apply = hidden => {
       article.classList.toggle("hide-run-dots", hidden);
       button.textContent = hidden ? "Show the . before runs" : "Hide the . before runs";
@@ -39,7 +137,7 @@ showPagination: false
     apply(new URLSearchParams(location.search).get("dots") === "off");
     button.hidden = false;
     button.addEventListener("click", () => {
-      const hidden = !article.classList.contains("hide-run-dots");
+      const hidden = !dotsHidden();
       apply(hidden);
       const url = new URL(location.href);
       url.searchParams.set("dots", hidden ? "off" : "on");
@@ -75,7 +173,7 @@ showPagination: false
 | [Dao Citadel, The](maproom/AH_Dao_Citadel,_The.png) | 1s of Earth Guardian in Earth Plane |
 | [Dark Chasm](maproom/AH_Dark_Chasm.png) | .n5es3ene8nen |
 | [Dark Dreams](maproom/AH_Dark_Dreams.png) | .1n5es; open gate; .ses; stare Elzeard |
-| [Deep Seam](maproom/AH_Deep_Seam.png) | recite [plaid](https://eq.slothmud.net/?q=plaid+tartan+scroll); .sed; jump river; flee s; .d; flee s; flee w; .d; flee s; flee w; .dws; |
+| [Deep Seam](maproom/AH_Deep_Seam.png) | recite [plaid](https://eq.slothmud.net/?q=plaid+tartan+scroll); .sed; jump river; flee s; .d; flee s; flee w; .d; flee s; flee w; .dws |
 | [Diabolan Valley Encampment](maproom/AH_Diabolan_Valley_Encampment.png) | .6nwn2wnd; taste chalice; .2wd7n2e2n2w6nund4n2dnd7n |
 | [Diabolan-Sardaukar Citadel, The](maproom/AH_Diabolan-Sardaukar_Citadel,_The.png) | .6nwn2wnd; taste chalice; .2wd7n2e2n2w6nund4n2dnd7n; open gate; .8n; open gate; n |
 | [Drakkan Forest](maproom/AH_Drakkan_Forest.png) | .nwwnwwsess; open crack; .w5uww; open lens; .nd6n3e |
@@ -87,12 +185,12 @@ showPagination: false
 | [Forest of the Damned](maproom/AH_Forest_of_the_Damned.png) | .6n2wn2wn2w4ununun2wu4ne2ue3u |
 | [Formian Colony](maproom/AH_Formian_Colony.jpg) | .6nwn2wnd; taste chalice; flee east; .sd; flee east; .ne |
 | [Frozen Tundra](maproom/AH_Frozen_Tundra.png) | .6nwnwwnd; taste chalice; .2wd3n4w15nw |
-| [Gossameringue-on-the-Scuttleteau](maproom/AH_Gossameringue-on-the-Scuttleteau.png) | \<Need Fly\> .6nw2uwdesdw2usun; cast \'dispel magic\' mirage; .unes2dndsdsd; open slab; .d |
+| [Gossameringue-on-the-Scuttleteau](maproom/AH_Gossameringue-on-the-Scuttleteau.png) | (Need Fly) .6nw2uwdesdw2usun; cast \'dispel magic\' mirage; .unes2dndsdsd; open slab; .d |
 | [Hellwell](maproom/AH_Hellwell.png) | .6nwn2enwnwne; climb up; .nw4n5esd3enwune |
 | [Herbalist Isle](maproom/AH_Herbalist_Isle.png) | .2w3s2e4s9wn11wn |
 | [Herbalist Isle II](maproom/AH_Herbalist_Isle_II.png) | .2w3s2e4s9wn11wn8nw3nwne2n5d7n |
 | [Highlands, The](maproom/AH_Highlands,_The.png) | .2w3s2e2s2e |
-| [Hive, The](maproom/AH_Hive,_The.png) | \<No Fly\> .2w3s2e2s4eds2e2s3e |
+| [Hive, The](maproom/AH_Hive,_The.png) | (No Fly) .2w3s2e2s4eds2e2s3e |
 | [Ice Mountain](maproom/AH_Ice_Mountain.png) | .4n |
 | [Iceglen](maproom/AH_Iceglen.png) | .6nwu |
 | [Icy Mountain Trail, An](maproom/AH_An_Icy_Mountain_Trail.png) | .6nwn4nd; taste chalice; .2wd4n |
@@ -105,7 +203,7 @@ showPagination: false
 | [Nordik Trek, The](maproom/AH_Nordik_Trek,_The.png) | .6nwn2enwnwne; climb up; .nw4n |
 | [Onyx Tower](maproom/AH_Onyx_Tower.png) | .nwwnwwsess; open crack; .w5uww; open lens; .nd6n3e; open gate; .ensnsnu3ed4e3se; open gate; .e2ue3d3e; pick northgate; op northgate; .n; push glyph; .s; open southgate; .s; push disk; .ne |
 | [Penguin Vale](maproom/AH_Penguin_Vale.png) | .n2wn |
-| [Positive Energy Plane](maproom/AH_Positive_Energy_Plane.png) | from solar (in Ether); open conduit up; .u |
+| [Positive Energy Plane](maproom/AH_Positive_Energy_Plane.png) | From solar in Ether: open conduit up; .u |
 | [Raven Glade](maproom/AH_Raven_Glade.png) | .6nwn2wnd; taste chalice; .2wd3nwnw2nw; flee n; .2s2wsw; open thicket; .2nws5w |
 | [Ruins of the High Tower](maproom/AH_Ruins_of_the_High_Tower.png) | .n2wn2wse2s; open crack; .w5u2w; open lens |
 | [Sakura Garden, The](maproom/AH_Sakura_Garden,_The.png) | .2w3s2e2sw |
@@ -132,16 +230,16 @@ showPagination: false
 | [Castle of the Family Degrance, The](maproom/BH_Castle_of_the_Family_Degrance,_The.png) | .4e8n6e |
 | [Catacombs, The](maproom/BH_Catacombs,_The.png) | .13e3s2e2n |
 | [Caverns of Matterhorn, The](maproom/BH_Caverns_of_Matterhorn,_The.png) | .12wn4d4nuw2neu |
-| [Clouds, The](maproom/BH_Clouds,_The.png) | (need fly); .15e3s2u |
+| [Clouds, The](maproom/BH_Clouds,_The.png) | (Need Fly) .15e3s2u |
 | [Crystal Falls](maproom/BH_Crystal_Falls.png) | .4wsw4s |
 | [Dark Covenant, The](maproom/BH_Dark_Covenant,_The.png) | .4wsw4sd |
 | [Darken Wood](maproom/BH_Darken_Wood_Full.png) | .12wn4d4n2e2se |
 | [Draconian Lair](maproom/BH_Draconian_Lair.png) | 1e of Tiamat |
 | [Draconis Sewers, The](maproom/BH_Draconis_Sewers,_The.png) | .e2s2esd |
-| [Dragon Mountain, The](maproom/BH_Dragon_Mountain,_The.png) | \<No Fly\>; .24wn3w3uwsune; \<Need Fly\>; exam gem |
+| [Dragon Mountain, The](maproom/BH_Dragon_Mountain,_The.png) | (No Fly) .24wn3w3uwsune; (Need Fly); exam gem |
 | [Duergar Caverns](maproom/BH_Duergar_Caverns.png) | .e2s2esd2s3es |
 | [Eastern Roadway, The](maproom/BH_Eastern_Roadway,_The.png) | .9e |
-| [Eden](maproom/BH_Eden.png) | (Need Fly);.15e3s2u2n2eu3e2s2e3u |
+| [Eden](maproom/BH_Eden.png) | (Need Fly) .15e3s2u2n2eu3e2s2e3u |
 | [Emerald Mine, The](maproom/BH_Emerald_Mine,_The.png) | .10w2n5e |
 | [Gardens, The](maproom/BH_Gardens,_The.png) | .7e3ne |
 | [Gnoll Stockade, The](maproom/BH_Gnoll_Stockade,_The.png) | .4e10nw4n3wn |
@@ -155,7 +253,7 @@ showPagination: false
 | [Jungle, The](maproom/BH_Jungle,_The.png) | .3w |
 | [Kara'sa](maproom/BH_Kara'sa.png) | .4e10nw4n3w7n3wn |
 | [Kings Bazaar](maproom/BH_Kings_Bazaar.png) | .13e7se5s |
-| [Kuo-Toan Hamlet](maproom/BH_Kuo-Toan_Hamlet.png) | \<Need Water Breathing\>; .e3s2es |
+| [Kuo-Toan Hamlet](maproom/BH_Kuo-Toan_Hamlet.png) | (Need Water Breathing) .e3s2es |
 | [Lair of the Succubi](maproom/BH_Lair_of_the_Succubi.png) |  |
 | [Land of the Firenewts](maproom/BH_Land_of_the_Firenewts.png) | .4wsw3se3s |
 | [Lycanthropia](maproom/BH_Lycanthropia.png) | .13e2s3es2e3s |
@@ -173,7 +271,7 @@ showPagination: false
 | [Temple of the Sun and Jungle](maproom/BH_Sun_Temple_Jungle.png) | .6w2u3sd6s; open door; .s |
 | [Temple of the Wind](maproom/BH_Temple_of_the_Wind.png) | .e3n5e3nenenen |
 | [Thordfalan Slavers](maproom/BH_Thordfalan_Slavers.png) | .4e10nw4n4w |
-| [Thordfalan Volcano, The](maproom/BH_Thordfalan_Volcano,_The.png) | \<No Fly\>; .25e6neden; open gate; .6e;open gate; .e2ue; climb up; climb up |
+| [Thordfalan Volcano, The](maproom/BH_Thordfalan_Volcano,_The.png) | (No Fly) .25e6neden; open gate; .6e; open gate; .e2ue; climb up; climb up |
 | [Thunder Dome Arena](maproom/BH_Thunder_Dome_Arena.png) | .4e10nw4ne |
 | [Tomb of The Forever King](maproom/BH_Tomb_of_The_Forever_King.png) | .23w5nu |
 | [Town of Drexel, The](maproom/BH_Town_of_Drexel,_The.png) | .25e6neden |
@@ -222,10 +320,10 @@ showPagination: false
 | [Enea's Temple](maproom/Is_Enea's_Temple.png) | .3s |
 | [Fireworks](maproom/Is_Fireworks.png) | .3eseses2es2uede3sw |
 | [Forsaken Swamp](maproom/Is_Forsaken_Swamp.png) | .3enenenen |
-| [Ghost Mansion](maproom/Is_Ghost_Mansion.png) | (Need Fly); .3es3e2n7e2ueu12e |
+| [Ghost Mansion](maproom/Is_Ghost_Mansion.png) | (Need Fly) .3es3e2n7e2ueu12e |
 | [Infernite Mines](maproom/Is_Infernite_Mines.png) | pushed into area by lava stream in Undead Midgaard |
 | [Irda Sanctuary](maproom/Is_Irda_Sanctuary.png) | .5w6s2w |
-| [Jungles of SessInek](maproom/Is_Jungles_of_SessInek.jpg) | (water breathing); .3es3e2n3e;flee s; .e4se2s2ese3de3sed2s2d; flee d; .eu; open crest; .2s2e3s2e |
+| [Jungles of SessInek](maproom/Is_Jungles_of_SessInek.jpg) | (Need Water Breathing) .3es3e2n3e; flee s; .e4se2s2ese3de3sed2s2d; flee d; .eu; open crest; .2s2e3s2e |
 | [Kingdom of Jrontauq](maproom/Is_Kingdom_of_Jrontauq.png) | .3enw |
 | [L.A.A.A.A.M](maproom/Is_L.A.A.A.A.M.png) | .3eseses2es2uede3sw4s10ws; pick door w; open door w; .w |
 | [Orc Mines](maproom/Is_Orc_Mines.png) | .4e |
@@ -233,8 +331,8 @@ showPagination: false
 | [Palace of Thalassas-Upper](maproom/Is_Palace_of_Thalassas-Upper.png) | .3eseses2es2uede3s3u |
 | [Prison of King Cicero](maproom/Is_Prison_of_King_Cicero.png) | .3ed |
 | [Rainbow Valley, The](maproom/Is_Rainbow_Valley,_The.png) | .3eseses3e2n2e4es; .3e2n2e2n2wu2eu3w2nu3enunesunwun |
-| [Ravens Roost Inn](maproom/Is_Ravens_Roost_Inn.jpg) <br/> [Ravens Roost Inn](maproom/Is_Ravens_Roost_Inn.png) | Gate Balthazar; .esee3sw4sedssw |
-| [Saurian Frontier](maproom/Is_Saurian_Frontier.png) | From Balthazar: .es2e3sw4sed2seueue3d2e2s3e2de |
+| [Ravens Roost Inn](maproom/Is_Ravens_Roost_Inn.jpg) <br/> [Ravens Roost Inn](maproom/Is_Ravens_Roost_Inn.png) | From Balthazar (gatable): .esee3sw4sedssw |
+| [Saurian Frontier](maproom/Is_Saurian_Frontier.png) | From Balthazar (gatable): .es2e3sw4sed2seueue3d2e2s3e2de |
 | [Siren's Rock](maproom/Is_Siren's_Rock.png) | .5w3s |
 | [Tabaxi Wilds](maproom/Is_Tabaxi_Wilds.png) | .3es2en; open door; .3nuw; open door n; .n; open box; .s2wnwswnw2sw2n3w |
 | [Tarot, The](maproom/Is_Tarot,_The.png) | .3es2en; open door; .3nuw |
@@ -242,14 +340,14 @@ showPagination: false
 | [Tarot Maze](maproom/Is_Tarot_Maze.png) | .3es2en; open door; .3nuw; open door n;.n; open box; |
 | [Tel Makor](maproom/Is_Tel_Makor.png) | .3es3e2n7e2ueu11e |
 | [Temple Of Neptune](maproom/Is_Temple_Of_Neptune.jpg) | .3eseses2ee2n2e4es3en |
-| [Temple of Tepeyollotl](maproom/Is_Temple_of_Tepeyollotl.png) | (Do not fly, but DO dark cloak, darkness, invis, water breathe, and stalk while running!) .3es3e2n3e3s; push column; open trapdoor up; .use; open doors east; flee e; flee e; .4n; open gates up; .unenun |
+| [Temple of Tepeyollotl](maproom/Is_Temple_of_Tepeyollotl.png) | (No Fly, and use dark cloak, darkness, invis, water breathing and stalk while running) .3es3e2n3e3s; push column; open trapdoor up; .use; open doors east; flee e; flee e; .4n; open gates up; .unenun |
 | [Thalassas](maproom/Is_Thalassas.png) | .3eseses2es2uede3sw |
-| [Thalassian Savanna](maproom/Is_Thalassian_Savanna.jpg) | .eseessswsss from Balthazar Rainbow valley |
-| [The Amaryllian Pass](maproom/Is_The_Amaryllian_Pass.jpg) | From Thalassas: .3eseses2es2ueden |
-| [The Moors of GrValdh](maproom/Is_The_Moors_of_GrValdh.jpg) | (Water Breathe!); .3es3e2n3e; flee s; .e4se2s2ese3de3sed2ds2d; flee d; .eu; open crest; .2s2e3s4en3es;flee e; flee n; .w3nen2e |
+| [Thalassian Savanna](maproom/Is_Thalassian_Savanna.jpg) | From Balthazar (gatable): .eseessswsss |
+| [The Amaryllian Pass](maproom/Is_The_Amaryllian_Pass.jpg) | .3eseses2es2ueden |
+| [The Moors of GrValdh](maproom/Is_The_Moors_of_GrValdh.jpg) | (Need Water Breathing) .3es3e2n3e; flee s; .e4se2s2ese3de3sed2ds2d; flee d; .eu; open crest; .2s2e3s4en3es; flee e; flee n; .w3nen2e |
 | [Undead Midgaard](maproom/Is_Undead_Midgaard.png) | .3es3e2n7e |
 | [Valley of R'Lyeh](maproom/Is_Valley_of_R'Lyeh.png) | .3es3e2n3e4s |
-| [Valley of the Great Old Ones](maproom/Is_Valley_of_the_Great_Old_Ones.jpg) | (From Ancient Dock) .9es3e2n3e |
+| [Valley of the Great Old Ones](maproom/Is_Valley_of_the_Great_Old_Ones.jpg) | From Ancient Dock: .9es3e2n3e |
 | [Valley of the Mage](maproom/Is_Valley_of_the_Mage.png) | .3enenen2es2e2ses2e |
 
 ## LY Maps
@@ -259,7 +357,7 @@ showPagination: false
 | [ Ly Poseidon's Realm,Ly Sewers of Lyme, The](maproom/_Ly_Poseidon's_Realm,Ly_Sewers_of_Lyme,_The.png) |  |
 | [Castle Todesengel](maproom/Ly_Castle_Todesengel.png) | use [pink invitation](https://eq.slothmud.net/?q=castle+pink+invitation) on Lyme |
 | [Ch'ung Kuo](maproom/Ly_Ch'ung_Kuo.png) | Buy a golden ticket from the Ticket girl. Board the Chan or the Nautilus and boat over / gate temple-abbot |
-| [Cloud Giants and Crater Lake](maproom/Ly_Cloud_Giants_and_Crater_Lake.png) | gate Barglumen |
+| [Cloud Giants and Crater Lake](maproom/Ly_Cloud_Giants_and_Crater_Lake.png) | From Barglumen (gatable) |
 | [Crypt of the Yuan-Ti](maproom/Ly_Crypt_of_the_Yuan-Ti.png) | open [ornate bottle](https://eq.slothmud.net/?q=bottle+ornate) on Lyme; .6e2n4s; open crypt w; .w; open coffin; .d2s; open stone; .u3ws; open door; .2e |
 | [Den of Thieves](maproom/Ly_Den_of_Thieves.png) | open [magical gateway](https://eq.slothmud.net/?q=gateway+key+magical) on Lyme |
 | [Desert of Despair](maproom/Ly_Desert_of_Despair.png) | open [ornate bottle](https://eq.slothmud.net/?q=bottle+ornate) on Lyme |
@@ -272,7 +370,7 @@ showPagination: false
 | [Mount Olympus](maproom/Ly_Mount_Olympus.png) | .ene4n |
 | [Necropolis of the Undead](maproom/Ly_Necropolis_of_the_Undead.png) | .s5ed4enwu; open gate; .n; close gate s; open gate e; .e; close gate; .e2ne2ne3n5w2sw11s |
 | [Pagoda](maproom/Ly_Pagoda.png) | board the Chan or the Nautilus and boat over; .4nene4n3e4nw; kill the guards in this area and get his Chain of Palace keys; .3n; unlock door w; open door w; .2w; pick door n; open door n; .4nwn; unlock gate; open gate; .3n |
-| [Poseidon's Realm](maproom/Ly_Poseidon's_Realm.png) | (Need Waterbreathing); .ene3n; open manhole; .d5s |
+| [Poseidon's Realm](maproom/Ly_Poseidon's_Realm.png) | (Need Water Breathing) .ene3n; open manhole; .d5s |
 | [Ruins Of Gildebruun](maproom/Ly_Ruins_Of_Gildebruun.png) | .s5ed4enwu; open gate n; .n;open gate e; .ene3ne3n5wse2sw6s2w; open window s; .s; open door s; .3s; open door s; .s2wn |
 | [Sewers of Lyme, The](maproom/Ly_Sewers_of_Lyme,_The.png) | .ene3n; open manhole |
 | [Shadowlands](maproom/Ly_Shadowlands.png) | hold [librombra](https://eq.slothmud.net/?q=librombra) at magnolia; use shadowgram |
@@ -322,7 +420,7 @@ showPagination: false
 | [Kozakura](maproom/SS_Kozakura.png) | .6w2nw3nw2n |
 | [Labyrinth, The](maproom/SS_Labyrinth,_The.png) | .8wu6ws |
 | [Lirgea](maproom/SS_Lirgea.png) | .9en5e2n2e |
-| [M.A.G.I.C](maproom/SS_M.A.G.I.C.png) | .8ses3e3d3ne;touch nose; .w;(deal with block-agg guard); .3nww;pick doors;op doors; .wnn;op doors; .w |
+| [M.A.G.I.C](maproom/SS_M.A.G.I.C.png) | .8ses3e3d3ne;touch nose; .w; (Deal with block-agg guard); .3nww; pick doors; op doors; .wnn; op doors; .w |
 | [Mana Pools](maproom/SS_Mana_Pools.png) |  |
 | [Mansion of the Mourned](maproom/SS_Mansion_of_the_Mourned.png) | .8wu6wn2wn |
 | [Maw, The](maproom/SS_Maw,_The.png) | .7e2se3s5e |
@@ -331,14 +429,14 @@ showPagination: false
 | [Murkwood](maproom/SS_Murkwood.png) | .6w2nw2n |
 | [Myconid Realms](maproom/SS_Myconid_Realms.png) | .8n2en |
 | [Niebelung Beach](maproom/SS_Niebelung_Beach.png) | .7e2se4s |
-| [Ogre Village and Caverns](maproom/SS_Ogre_Village_and_Caverns.png) | (Need Waterbreathing) .7e2se4s6e3se2d3sue; open seaweed; .d5s; open crack; .e; open door; e; open trapdoor; .d |
+| [Ogre Village and Caverns](maproom/SS_Ogre_Village_and_Caverns.png) | (Need Water Breathing) .7e2se4s6e3se2d3sue; open seaweed; .d5s; open crack; .e; open door; e; open trapdoor; .d |
 | [Opera Symphonia](maproom/SS_Opera_Symphonia.png) | .4w6nw |
 | [Pagoda of Enlightenment](maproom/SS_Pagoda_of_Enlightenment.png) | .7e2se3s6e |
 | [Phantom Creek](maproom/SS_Phantom_Creek.png) | .9en4e4s; open doors; .4s; enter mist; .6e; open door; .e; close door; .2e2s3e2s3e3s2ws2ws; open flap; .w |
 | [Ravenloft in Barovia](maproom/SS_Ravenloft_in_Barovia.png) | .9en4es |
 | [Rita's Temple](maproom/OLD_SS_Rita's_Temple.png) | .9en2es3wn |
 | [River of Blood](maproom/SS_River_of_Blood.png) | .7e2se5s3w4n; op hidden; .w; pick door; op door; .nwn; pick door; op door; .ne |
-| [Sahaguins, The](maproom/SS_Sahaguins,_The.png) | (Need Waterbreathing); .7e2se4s6e3s |
+| [Sahaguins, The](maproom/SS_Sahaguins,_The.png) | (Need Water Breathing) .7e2se4s6e3s |
 | [Shadow Keep](maproom/SS_Shadow_Keep.png) | .6w2nw5nu2nen |
 | [Sin's Hold](maproom/SS_Sin's_Hold.png) | pop a charred gate key; .6w2nw5nu2nen; unlock gates n; open gates n; .3n; open door n; .n; close door s; lock door s; .eue2n; unlock doors n; open doors n; .n; close door s |
 | [Sky Elves](maproom/SS_Sky_Elves.png) | .9en5e3n |
@@ -348,9 +446,9 @@ showPagination: false
 | [Tower's Temple](maproom/SS_Tower's_Temple.png) |  |
 | [Tysmiha's Temple of Magic](maproom/SS_Tysmiha's_Temple_of_Magic.png) | .9en5e2ne |
 | [Underdark, The](maproom/SS_Underdark,_The.png) | .8ses3e |
-| [Underdark 2, The](maproom/SS_Underdark_2,_The.png) | (Boat & water breathing) .8ses3e3d3nee;op rock;en;en waterfall;.w |
+| [Underdark 2, The](maproom/SS_Underdark_2,_The.png) | (Need Boat & Water Breathing) .8ses3e3d3nee; op rock; en; en waterfall; .w |
 | [Vampire Lair](maproom/SS_Vampire_Lair.png) |  |
-| [Web of Lolth](maproom/SS_Web_of_Lolth.png) | (Fly & Invis) .8wu6wn3w4s; pray lolth; .d; open stone; .e; cl stone; .ssddeddsded4e; flee d; .se; flee d; flee e; .n3esese2nes3e2s2eneuees; unlock gate; op gate |
+| [Web of Lolth](maproom/SS_Web_of_Lolth.png) | (Need Fly & Invis) .8wu6wn3w4s; pray lolth; .d; open stone; .e; cl stone; .ssddeddsded4e; flee d; .se; flee d; flee e; .n3esese2nes3e2s2eneuees; unlock gate; op gate |
 | [Xanthippe](maproom/SS_Xanthippe.png) | .8wu6wn2w2s2u5s |
 
 ## VK Maps
@@ -365,7 +463,7 @@ showPagination: false
 | [Chessboard](maproom/VK_Chessboard.png) | .10nenen |
 | [Daar Tempest, The](maproom/Vk_Daar_Tempest,_The.png) | .3nu |
 | [Farmstead](maproom/VK_Farmstead.png) | .10nenw2ne |
-| [Fraternal Order of Clowns](maproom/Vk_Fraternal_Order_of_Clowns.png) | .s3w2n2w3n; buy ticket; .n2w6n; \<wait for carriage\>; enter carriage |
+| [Fraternal Order of Clowns](maproom/Vk_Fraternal_Order_of_Clowns.png) | .s3w2n2w3n; buy ticket; .n2w6n; (Wait for carriage); enter carriage |
 | [Mandelbrots Mansion](maproom/VK_Mandelbrots_Mansion.png) | .10nes |
 | [Medieval Circus](maproom/Vk_Medieval_Circus.png) | .s3w2n2w3n |
 | [Mystical Fens](maproom/Vk_Mystical_Fens.png) | .s3w2n3w |
