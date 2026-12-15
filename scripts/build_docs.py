@@ -211,13 +211,22 @@ class Help:
                     f"<tr><th>{html.escape(a)}:</th> <td>{self.inline(b, me)}</td></tr> ".replace("\n", "<br>")
                     for a, b in rows) + "</tbody></table>" if rows else ""
         plain = [re.sub(r"</?[A-Za-z][^>]*>", "", x) for x in lines]
-        if any(re.search(r"[^\s.!?:;,] {3,}\S", x) or re.match(r"\s{2,}\S|\s*([-*=>]|\d+[.)])", x) for x in plain):
+        # Fixed-width only where the spacing matters: column tables and typed commands
+        mono = [bool(re.search(r"[^\s.!?:;,] {3,}\S", x.strip()) or re.match(r"\s*>", x)) for x in plain]
+        if any(mono):
+            # Text before the first table row or typed command reads as normal text;
+            # from there on, keep the layout (commands are often followed by game output)
+            first = mono.index(True)
+            if first > 0 and not re.search(r"(?m)^\s{2,}\S", "\n".join(lines[:first])):
+                return self.block("\n".join(lines[:first]), me, False) + "\n" + self.block("\n".join(lines[first:]), me, False)
             return f"<pre>{self.inline(block, me)}</pre>"
         text = lines[0].strip()
         for i, line in enumerate(lines[1:], 1):
             # Join wrapped lines, but keep a break where the line ended early on purpose
+            # or where a list item or indented line starts
             early = len(plain[i - 1]) < 55 and len(plain[i - 1]) + len((plain[i].split() or [""])[0]) < 70
-            text += ("\n" if early else " ") + line.strip()
+            starts = re.match(r"\s{2,}\S|\s*([-*\u2022]\s|\d+[.)]\s|[a-z][.)]\s)", plain[i])
+            text += ("\n" if early or starts else " ") + line.strip()
         return "<p>" + self.inline(text, me).replace("\n", "<br>") + "</p>"
 
 
