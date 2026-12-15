@@ -8,7 +8,45 @@ showWordCount: false
 showPagination: false
 ---
 
-<style>article th:first-child { min-width: 8rem; } article td:last-child { overflow-wrap: anywhere; }</style>
+<style>article th:first-child { min-width: 8rem; } article td:last-child { overflow-wrap: anywhere; } .hide-run-dots .run-dot { display: none; } .run-dot-toggle { padding: 0.3rem 0.8rem; border: 1px solid currentColor; border-radius: 0.4rem; font-size: 0.875rem; cursor: pointer; }</style>
+
+<button type="button" class="run-dot-toggle" hidden>Hide the . before runs</button>
+
+<script>
+  // Some players type runs with a leading "." (the speedwalk prefix) and some don't.
+  // The button shows or hides it; ?dots=off or ?dots=on keeps the choice in a bookmark.
+  document.addEventListener("DOMContentLoaded", () => {
+    const article = document.querySelector("article");
+    const button = document.querySelector(".run-dot-toggle");
+    const run = /(^|[;\s])\.(?=(?:\d*[neswud])+(?=[;\s]|$))/g;
+    for (const cell of article.querySelectorAll("td:last-child")) {
+      const walker = document.createTreeWalker(cell, NodeFilter.SHOW_TEXT);
+      const nodes = [];
+      while (walker.nextNode()) nodes.push(walker.currentNode);
+      for (const node of nodes) {
+        if (!run.test(node.textContent)) continue;
+        const span = document.createElement("span");
+        span.innerHTML = node.textContent
+          .replace(/&/g, "&amp;").replace(/</g, "&lt;")
+          .replace(run, '$1<span class="run-dot">.</span>');
+        node.replaceWith(...span.childNodes);
+      }
+    }
+    const apply = hidden => {
+      article.classList.toggle("hide-run-dots", hidden);
+      button.textContent = hidden ? "Show the . before runs" : "Hide the . before runs";
+    };
+    apply(new URLSearchParams(location.search).get("dots") === "off");
+    button.hidden = false;
+    button.addEventListener("click", () => {
+      const hidden = !article.classList.contains("hide-run-dots");
+      apply(hidden);
+      const url = new URL(location.href);
+      url.searchParams.set("dots", hidden ? "off" : "on");
+      history.replaceState(null, "", url);
+    });
+  });
+</script>
 
 - [AH Maps](#ah-maps)
 - [BH Maps](#bh-maps)
@@ -26,7 +64,7 @@ showPagination: false
 | [Air Plane](maproom/AH_Air_Plane.png) | .n2wn2wse2s; open crack; .w5u2w; open lens; enter lens; .dnesen2e3sen; flee east; .nen4ene2n; unlock door n; open door n; .2nw; climb staircase; .3e3s; open conduit e; .e |
 | [Akasha's Temple](maproom/AH_Akasha's_Temple.png) | .6n2wn2wn2w4ununun; 3enun2w3u6su |
 | [Alana's Temple](maproom/AH_Alana's_Temple.png) | .6nwnw |
-| [Castle Black](maproom/AH_Castle_Black.png) | use [invitation](https://eq.slothmud.org/?search=castle+black+invitation) on Thule |
+| [Castle Black](maproom/AH_Castle_Black.png) | use [invitation](https://eq.slothmud.net/?q=castle+black+invitation) on Thule |
 | [Castle Roogna](maproom/AH_Castle_Roogna.png) | .3w; open furs; .2w |
 | [Castle Zodiac](maproom/AH_Castle_Zodiac.png) | .n5es3ene4n3e |
 | [Cemetery of Sheol](maproom/AH_Cemetery_of_Sheol.png) | .6n2wn2wn2w4ununun2wun |
@@ -37,7 +75,7 @@ showPagination: false
 | [Dao Citadel, The](maproom/AH_Dao_Citadel,_The.png) | 1s of Earth Guardian in Earth Plane |
 | [Dark Chasm](maproom/AH_Dark_Chasm.png) | .n5es3ene8nen |
 | [Dark Dreams](maproom/AH_Dark_Dreams.png) | .1n5es; open gate; .ses; stare Elzeard |
-| [Deep Seam](maproom/AH_Deep_Seam.png) | recite [plaid](https://eq.slothmud.org/?search=plaid+tartan+scroll); .sed; jump river; flee s; .d; flee s; flee w; .d; flee s; flee w; .dws; |
+| [Deep Seam](maproom/AH_Deep_Seam.png) | recite [plaid](https://eq.slothmud.net/?q=plaid+tartan+scroll); .sed; jump river; flee s; .d; flee s; flee w; .d; flee s; flee w; .dws; |
 | [Diabolan Valley Encampment](maproom/AH_Diabolan_Valley_Encampment.png) | .6nwn2wnd; taste chalice; .2wd7n2e2n2w6nund4n2dnd7n |
 | [Diabolan-Sardaukar Citadel, The](maproom/AH_Diabolan-Sardaukar_Citadel,_The.png) | .6nwn2wnd; taste chalice; .2wd7n2e2n2w6nund4n2dnd7n; open gate; .8n; open gate; n |
 | [Drakkan Forest](maproom/AH_Drakkan_Forest.png) | .nwwnwwsess; open crack; .w5uww; open lens; .nd6n3e |
@@ -219,14 +257,14 @@ showPagination: false
 | --- | --- |
 | [Lyme Town](maproom/Ly_Lyme_Town.png) | **recall** <br/> gate innkeeper-seamus |
 | [ Ly Poseidon's Realm,Ly Sewers of Lyme, The](maproom/_Ly_Poseidon's_Realm,Ly_Sewers_of_Lyme,_The.png) |  |
-| [Castle Todesengel](maproom/Ly_Castle_Todesengel.png) | use [pink invitation](https://eq.slothmud.org/?search=castle+pink+invitation) on Lyme |
+| [Castle Todesengel](maproom/Ly_Castle_Todesengel.png) | use [pink invitation](https://eq.slothmud.net/?q=castle+pink+invitation) on Lyme |
 | [Ch'ung Kuo](maproom/Ly_Ch'ung_Kuo.png) | Buy a golden ticket from the Ticket girl. Board the Chan or the Nautilus and boat over / gate temple-abbot |
 | [Cloud Giants and Crater Lake](maproom/Ly_Cloud_Giants_and_Crater_Lake.png) | gate Barglumen |
-| [Crypt of the Yuan-Ti](maproom/Ly_Crypt_of_the_Yuan-Ti.png) | open [ornate bottle](https://eq.slothmud.org/?search=bottle+ornate) on Lyme; .6e2n4s; open crypt w; .w; open coffin; .d2s; open stone; .u3ws; open door; .2e |
-| [Den of Thieves](maproom/Ly_Den_of_Thieves.png) | open [magical gateway](https://eq.slothmud.org/?search=gateway+key+magical) on Lyme |
-| [Desert of Despair](maproom/Ly_Desert_of_Despair.png) | open [ornate bottle](https://eq.slothmud.org/?search=bottle+ornate) on Lyme |
+| [Crypt of the Yuan-Ti](maproom/Ly_Crypt_of_the_Yuan-Ti.png) | open [ornate bottle](https://eq.slothmud.net/?q=bottle+ornate) on Lyme; .6e2n4s; open crypt w; .w; open coffin; .d2s; open stone; .u3ws; open door; .2e |
+| [Den of Thieves](maproom/Ly_Den_of_Thieves.png) | open [magical gateway](https://eq.slothmud.net/?q=gateway+key+magical) on Lyme |
+| [Desert of Despair](maproom/Ly_Desert_of_Despair.png) | open [ornate bottle](https://eq.slothmud.net/?q=bottle+ornate) on Lyme |
 | [Ebony Grove, The](maproom/Ly_Ebony_Grove,_The.png) | .enenee; push field |
-| [Ebony Tower, The](maproom/Ly_Ebony_Tower,_The.png) | use [skeleton](https://eq.slothmud.org/?search=skeleton+key+ebony_tower); unlock door n; open door n; .n |
+| [Ebony Tower, The](maproom/Ly_Ebony_Tower,_The.png) | use [skeleton](https://eq.slothmud.net/?q=skeleton+key+ebony_tower); unlock door n; open door n; .n |
 | [Irapuete](maproom/Ly_Irapuete.png) | Go to the South-East corner of the beach. All South then go all West. Buy a ticket from Pfyst and ride either the Memory or the Sounds to the island of Irapuete. |
 | [Lost Cross, The](maproom/Ly_Lost_Cross,_The.png) | .s5ed4enwu; open gate; .n; open gate e; .e2ne2ne3n5w |
 | [Lymean Volcano](maproom/Ly_Lymean_Volcano.png) | .s5ed4enwu; open gate; .n; close gate s; open gate e; close gate; .e2ne2n3n5wse2sw8sw; |
@@ -237,7 +275,7 @@ showPagination: false
 | [Poseidon's Realm](maproom/Ly_Poseidon's_Realm.png) | (Need Waterbreathing); .ene3n; open manhole; .d5s |
 | [Ruins Of Gildebruun](maproom/Ly_Ruins_Of_Gildebruun.png) | .s5ed4enwu; open gate n; .n;open gate e; .ene3ne3n5wse2sw6s2w; open window s; .s; open door s; .3s; open door s; .s2wn |
 | [Sewers of Lyme, The](maproom/Ly_Sewers_of_Lyme,_The.png) | .ene3n; open manhole |
-| [Shadowlands](maproom/Ly_Shadowlands.png) | hold [librombra](https://eq.slothmud.org/?search=librombra) at magnolia; use shadowgram |
+| [Shadowlands](maproom/Ly_Shadowlands.png) | hold [librombra](https://eq.slothmud.net/?q=librombra) at magnolia; use shadowgram |
 | [Spire of Good and Evil, The](maproom/Ly_The_Spire_of_Good_and_Evil.png) | From Magnolia: .s5ed4enwu; open gate north; .n; open gate east; .e2ne2ne3n5ws; jump fence |
 | [Subterranean Palace of the Undead](maproom/Ly_Subterranean_Palace_of_the_Undead.png) | .s5ed4enwu; open gate; .n; close gate s; open gate e; .e; close gate; .e2ne2ne3n5w2sw11s |
 | [Temple of Blood](maproom/Ly_Temple_of_Blood.png) | .enes3enene2uses4e |
