@@ -2,7 +2,7 @@
 title: "Deadliest creatures"
 linkTitle: "Deadliest creatures"
 description: "The creatures that have killed the most players, by continent."
-weight: 5
+weight: 7
 showDate: false
 showAuthor: false
 showReadingTime: false

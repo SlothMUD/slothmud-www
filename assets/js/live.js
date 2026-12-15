@@ -14,9 +14,13 @@
   };
   const empty = text => make("p", "live-empty", text);
   const number = value => Number(value).toLocaleString();
+  // Fetch a file. Its time is when the data last changed in the game.
+  let changed = null;
   const get = async (name, type = "text") => {
     const response = await fetch(base + name, { cache: "no-cache" });
     if (!response.ok) throw new Error(`${name}: ${response.status}`);
+    const modified = Date.parse(response.headers.get("Last-Modified") || "");
+    if (Number.isFinite(modified)) changed = Math.max(changed ?? 0, modified);
     return type === "json" ? response.json() : response.text();
   };
   const jsonLines = text => text.split("\n").flatMap(line => {
@@ -76,8 +80,7 @@
 
   const views = {
     async who() {
-      const live = await get("live.json", "json");
-      const who = live.who || {};
+      const who = await get("who.json", "json");
       const players = who.players || [];
       const count = who.visible ?? players.length;
       let summary = `${count} visible ${count === 1 ? "player" : "players"}`;
@@ -89,13 +92,12 @@
         if (player.reborn) name.append(" ", make("span", "live-reborn", "Reborn"));
         rows.push([name, make("span", "live-levels", player.levels), player.title]);
       }
-      return { updated: live.updated, nodes: [make("p", "", summary + "."), rows.length ? table(["Name", "Levels", "Title"], rows, "live-who") : empty("Nobody is visible right now.")] };
+      return { nodes: [make("p", "", summary + "."), rows.length ? table(["Name", "Levels", "Title"], rows, "live-who") : empty("Nobody is visible right now.")] };
     },
 
     async groups() {
-      const live = await get("live.json", "json");
-      const groups = live.groups || [];
-      if (!groups.length) return { updated: live.updated, nodes: [empty("No groups are out right now.")] };
+      const groups = (await get("groups.json", "json")).groups || [];
+      if (!groups.length) return { nodes: [empty("No groups are out right now.")] };
       const box = make("div", "live-groups");
       for (const group of groups) {
         const card = make("div", "live-group");
@@ -110,7 +112,42 @@
         card.append(list);
         box.append(card);
       }
-      return { updated: live.updated, nodes: [box] };
+      return { nodes: [box] };
+    },
+
+    async auctions() {
+      const data = await get("auctions.json", "json");
+      // "ends" is minutes left when the game wrote the file
+      const written = Date.parse(data.updated);
+      const sinceWritten = Number.isFinite(written) ? Math.max(0, (Date.now() - written) / 60000) : 0;
+      const auctions = (data.auctions || [])
+        .map(auction => ({ ...auction, left: auction.ends - sinceWritten }))
+        .sort((a, b) => a.left - b.left);
+      if (!auctions.length) return { nodes: [empty("Nothing is up for auction right now.")] };
+      const gold = value => (value === null || value === undefined ? "" : number(value));
+      const rows = auctions.map(auction => {
+        const link = make("a", "", auction.item);
+        link.href = "https://eq.slothmud.net/?q=" + encodeURIComponent(auction.item);
+        return [link, auction.seller, gold(auction.bid), auction.bidder || "", gold(auction.buyout), timeLeft(auction.left)];
+      });
+      return {
+        nodes: [
+          make("p", "", "What's for sale at the main auction house, ending soonest first. Click an item to look it up."),
+          table(["Item", "Seller", { label: "Bid", numeric: true }, "High bidder", { label: "Buyout", numeric: true }, { label: "Time left", numeric: true }], rows, "live-auctions"),
+        ],
+      };
+    },
+
+    async epics() {
+      const epics = ((await get("epics.json", "json")).epics || [])
+        .slice().sort((a, b) => a.continent.localeCompare(b.continent) || a.area.localeCompare(b.area));
+      if (!epics.length) return { nodes: [empty("No epic creatures are up right now.")] };
+      return {
+        nodes: [
+          make("p", "", "The epic creatures that are up right now, and where to find them."),
+          table(["Creature", "Area", "Continent"], epics.map(epic => [epic.name, epic.area, epic.continent]), "live-epics"),
+        ],
+      };
     },
 
     async explorers() {
@@ -259,6 +296,14 @@
     },
   };
 
+  function timeLeft(minutes) {
+    if (minutes <= 0) return "Ending";
+    const days = Math.floor(minutes / 1440), hours = Math.floor((minutes % 1440) / 60), mins = Math.floor(minutes % 60);
+    if (days) return `${days}d ${hours}h`;
+    if (hours) return `${hours}h ${mins}m`;
+    return `${Math.max(1, mins)}m`;
+  }
+
   function uptime(started, now) {
     // Both times are the game server's clock, like "Wed Dec  2 11:11:29 2026"
     const parse = text => {
@@ -274,20 +319,24 @@
     return days ? `${part(days, "day")}, ${part(hours, "hour")}` : `${part(hours, "hour")}, ${part(minutes, "minute")}`;
   }
 
-  let updated = null;
   const ago = () => {
-    if (!updated) return "";
-    const seconds = Math.max(0, Math.round((Date.now() - Date.parse(updated)) / 1000));
-    if (seconds < 90) return `Updated ${seconds} ${seconds === 1 ? "second" : "seconds"} ago. `;
-    return `Updated ${Math.round(seconds / 60)} minutes ago. `;
+    if (!changed) return "";
+    const seconds = Math.max(0, Math.round((Date.now() - changed) / 1000));
+    const plural = (n, word) => `${n} ${word}${n === 1 ? "" : "s"}`;
+    let when;
+    if (seconds < 90) when = plural(seconds, "second");
+    else if (seconds < 5400) when = plural(Math.round(seconds / 60), "minute");
+    else if (seconds < 172800) when = plural(Math.round(seconds / 3600), "hour");
+    else when = plural(Math.round(seconds / 86400), "day");
+    return `Last changed in the game ${when} ago. `;
   };
-  const showStatus = () => { status.textContent = ago() + "Refreshes every minute."; };
+  const showStatus = () => { status.textContent = ago() + "Checks every minute."; };
 
   async function refresh() {
     try {
+      changed = null;
       const result = await views[app.dataset.view]();
       app.replaceChildren(...result.nodes);
-      updated = result.updated || new Date().toISOString();
       status.classList.remove("live-error");
       showStatus();
     } catch {

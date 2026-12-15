@@ -2,7 +2,7 @@
 title: "Server status"
 linkTitle: "Server"
 description: "SlothMUD's uptime, lag, CPU load and today's bonuses."
-weight: 4
+weight: 6
 showDate: false
 showAuthor: false
 showReadingTime: false
