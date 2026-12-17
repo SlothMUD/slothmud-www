@@ -1,0 +1,20 @@
+<script>
+  (function () {
+    var key = "amcleric";
+    var valid = /^[A-Za-z0-9_-]+$/;
+    var param = new URLSearchParams(location.search).get(key);
+    try {
+      if (param === "") sessionStorage.removeItem(key);
+      else if (param && valid.test(param)) sessionStorage.setItem(key, param);
+      param = sessionStorage.getItem(key);
+    } catch (e) {}
+    if (!param || !valid.test(param)) return;
+    var url = "https://cdn.slothmud.net/" + param + ".jpg";
+    var root = document.documentElement;
+    root.style.setProperty("--amcleric-bg", 'url("' + url + '")');
+    root.classList.add("amcleric-bg");
+    var img = new Image();
+    img.onerror = function () { root.classList.remove("amcleric-bg"); };
+    img.src = url;
+  })();
+</script>

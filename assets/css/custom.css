@@ -148,3 +148,11 @@ html.dark .live-bar span { background: #ec835d; }
   .live-facts { grid-template-columns: 1fr; gap: 0 0; }
   .live-facts dd { margin-bottom: 0.5rem; }
 }
+
+/* ?amcleric=NAME swaps the site background for cdn.slothmud.net/NAME.jpg */
+html.amcleric-bg #background-canvas {
+  background: var(--amcleric-bg) center / cover no-repeat;
+}
+html.amcleric-bg #background-canvas > img {
+  visibility: hidden;
+}
