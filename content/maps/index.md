@@ -67,11 +67,13 @@ html.dark .run-dot-toggle:hover { background: #d9714c; border-color: #d9714c; }
     add(box, "h2", { textContent: found.name });
     const link = add(box, "a", { href: url(first.file) });
     add(link, "img", { src: url(first.file), alt: `Map of ${found.name}` });
+    if (first.credit) add(box, "p", { textContent: `Map by ${first.credit}` });
     if (others.length) {
       const more = add(box, "p", { textContent: "Other maps: " });
       others.forEach((map, i) => {
         if (i) more.append(", ");
         add(more, "a", { href: url(map.file), textContent: map.title });
+        if (map.credit) more.append(` by ${map.credit}`);
       });
     }
   });
