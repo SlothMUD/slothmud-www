@@ -33,7 +33,49 @@ html.dark .run-dot-toggle:hover { background: #d9714c; border-color: #d9714c; }
 }
 .run-copy:hover, .run-copy:focus-visible { background: rgba(var(--color-primary-500), 0.25); outline: none; }
 .run-copy.copied { background: rgba(34, 197, 94, 0.3); }
+.area-map { margin-bottom: 2rem; }
+.area-map img { max-width: 100%; margin: 0.5rem 0; background: #fff; }
 </style>
+
+<div class="area-map" hidden></div>
+
+<script>
+  // ?area=32 shows the map of area 32, the ZONE VNUM in msdp.CHARACTER_LOCATION.
+  // Clients can read /maps/areas.json themselves: the first map is the default.
+  document.addEventListener("DOMContentLoaded", async () => {
+    const area = new URLSearchParams(location.search).get("area");
+    if (!area) return;
+    const box = document.querySelector(".area-map");
+    const add = (parent, tag, props) => parent.appendChild(Object.assign(document.createElement(tag), props));
+    const url = file => "/maps/" + file.split("/").map(encodeURIComponent).join("/");
+    box.hidden = false;
+    let areas;
+    try {
+      const reply = await fetch("/maps/areas.json");
+      if (!reply.ok) throw new Error(reply.status);
+      areas = await reply.json();
+    } catch {
+      add(box, "p", { textContent: "The map list could not be loaded." });
+      return;
+    }
+    const found = Object.hasOwn(areas, area) ? areas[area] : null;
+    if (!found) {
+      add(box, "p", { textContent: `There is no map for area ${area} yet.` });
+      return;
+    }
+    const [first, ...others] = found.maps;
+    add(box, "h2", { textContent: found.name });
+    const link = add(box, "a", { href: url(first.file) });
+    add(link, "img", { src: url(first.file), alt: `Map of ${found.name}` });
+    if (others.length) {
+      const more = add(box, "p", { textContent: "Other maps: " });
+      others.forEach((map, i) => {
+        if (i) more.append(", ");
+        add(more, "a", { href: url(map.file), textContent: map.title });
+      });
+    }
+  });
+</script>
 
 <button type="button" class="run-dot-toggle" hidden>Hide the . before runs</button> Clicking a run will copy it.
 
@@ -249,12 +291,14 @@ html.dark .run-dot-toggle:hover { background: #d9714c; border-color: #d9714c; }
 | [Greek Forest, The](maproom/BH_Greek_Forest,_The.png) | .12e6n |
 | [Hades](maproom/BH_Hades.png) | .13e3s2en;push tombstone |
 | [Heliopolis v2](maproom/BH_Heliopolis_v2.jpg) | .6w2u3sd6s; open door s; .2s3ws; open tapestry s; .s3u; open sun w; .w4u; ride chariot |
+| [High Plains](maproom/BH_High_Plains.png) |  |
 | [Jake's Temple](maproom/BH_Jake's_Temple.png) | .5w2ses |
 | [Jungle, The](maproom/BH_Jungle,_The.png) | .3w |
 | [Kara'sa](maproom/BH_Kara'sa.png) | .4e10nw4n3w7n3wn |
 | [Kings Bazaar](maproom/BH_Kings_Bazaar.png) | .13e7se5s |
 | [Kuo-Toan Hamlet](maproom/BH_Kuo-Toan_Hamlet.png) | (Need Water Breathing) .e3s2es |
 | [Lair of the Succubi](maproom/BH_Lair_of_the_Succubi.png) |  |
+| [Lair of the Succubi v2](maproom/BH_Lair_of_the_Succubi_v2.webp) |  |
 | [Land of the Firenewts](maproom/BH_Land_of_the_Firenewts.png) | .4wsw3se3s |
 | [Lycanthropia](maproom/BH_Lycanthropia.png) | .13e2s3es2e3s |
 | [Matterhorn Valley](maproom/BH_Matterhorn_Valley.png) | .12wn4d |
