@@ -65,6 +65,12 @@ html.dark .run-dot-toggle:hover { background: #d9714c; border-color: #d9714c; }
     }
     const [first, ...others] = found.maps;
     add(box, "h2", { textContent: found.name });
+    // The run comes from the map's row in the tables below
+    const run = [...document.querySelectorAll("article td:first-child a")]
+      .filter(a => found.maps.some(map => decodeURIComponent(a.pathname) === "/maps/" + map.file))
+      .map(a => a.closest("tr").lastElementChild)
+      .find(cell => cell.textContent.trim());
+    if (run) add(box, "p", { textContent: "Run: " }).append(...run.cloneNode(true).childNodes);
     const link = add(box, "a", { href: url(first.file) });
     add(link, "img", { src: url(first.file), alt: `Map of ${found.name}` });
     if (first.credit) add(box, "p", { textContent: `Map by ${first.credit}` });
@@ -111,21 +117,27 @@ html.dark .run-dot-toggle:hover { background: #d9714c; border-color: #d9714c; }
           box.append(command);
         }
       });
-      const copy = async () => {
-        const text = commands.map(c => (dotsHidden() ? c.replace(run, "$1") : c)).join("; ");
-        try {
-          await navigator.clipboard.writeText(text);
-          box.classList.add("copied");
-          box.title = "Copied";
-          setTimeout(() => { box.classList.remove("copied"); box.title = "Copy this run"; }, 1200);
-        } catch {
-          box.title = "Could not copy";
-        }
-      };
-      box.addEventListener("click", copy);
-      box.addEventListener("keydown", e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); copy(); } });
+      box.dataset.commands = JSON.stringify(commands);
       return box;
     };
+    const copyRun = async box => {
+      const text = JSON.parse(box.dataset.commands).map(c => (dotsHidden() ? c.replace(run, "$1") : c)).join("; ");
+      try {
+        await navigator.clipboard.writeText(text);
+        box.classList.add("copied");
+        box.title = "Copied";
+        setTimeout(() => { box.classList.remove("copied"); box.title = "Copy this run"; }, 1200);
+      } catch {
+        box.title = "Could not copy";
+      }
+    };
+
+    // Listen on the article, so the run above an ?area= map copies too
+    article.addEventListener("click", e => { const box = e.target.closest(".run-copy"); if (box) copyRun(box); });
+    article.addEventListener("keydown", e => {
+      const box = e.target.closest(".run-copy");
+      if (box && (e.key === "Enter" || e.key === " ")) { e.preventDefault(); copyRun(box); }
+    });
 
     // Split a cell into steps at ";", keeping links (like an item to use) with their step
     const steps = cell => {
@@ -293,14 +305,14 @@ html.dark .run-dot-toggle:hover { background: #d9714c; border-color: #d9714c; }
 | [Greek Forest, The](maproom/BH_Greek_Forest,_The.png) | .12e6n |
 | [Hades](maproom/BH_Hades.png) | .13e3s2en;push tombstone |
 | [Heliopolis v2](maproom/BH_Heliopolis_v2.jpg) | .6w2u3sd6s; open door s; .2s3ws; open tapestry s; .s3u; open sun w; .w4u; ride chariot |
-| [High Plains](maproom/BH_High_Plains.png) |  |
+| [High Plains](maproom/BH_High_Plains.png) | .13e7s3e |
 | [Jake's Temple](maproom/BH_Jake's_Temple.png) | .5w2ses |
 | [Jungle, The](maproom/BH_Jungle,_The.png) | .3w |
 | [Kara'sa](maproom/BH_Kara'sa.png) | .4e10nw4n3w7n3wn |
 | [Kings Bazaar](maproom/BH_Kings_Bazaar.png) | .13e7se5s |
 | [Kuo-Toan Hamlet](maproom/BH_Kuo-Toan_Hamlet.png) | (Need Water Breathing) .e3s2es |
-| [Lair of the Succubi](maproom/BH_Lair_of_the_Succubi.png) |  |
-| [Lair of the Succubi v2](maproom/BH_Lair_of_the_Succubi_v2.webp) |  |
+| [Lair of the Succubi](maproom/BH_Lair_of_the_Succubi.png) | .13e7sessw; kiss belili |
+| [Lair of the Succubi v2](maproom/BH_Lair_of_the_Succubi_v2.webp) | .13e7sessw; kiss belili |
 | [Land of the Firenewts](maproom/BH_Land_of_the_Firenewts.png) | .4wsw3se3s |
 | [Lycanthropia](maproom/BH_Lycanthropia.png) | .13e2s3es2e3s |
 | [Matterhorn Valley](maproom/BH_Matterhorn_Valley.png) | .12wn4d |
