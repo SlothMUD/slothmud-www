@@ -202,14 +202,14 @@ html.dark .run-dot-toggle:hover { background: #d9714c; border-color: #d9714c; }
   });
 </script>
 
-- [AH Maps](#ah-maps)
-- [BH Maps](#bh-maps)
-- [EU Maps](#eu-maps)
-- [IS Maps](#is-maps)
-- [LY Maps](#ly-maps)
-- [SE Maps](#se-maps)
-- [SS Maps](#ss-maps)
-- [VK Maps](#vk-maps)
+- <a href="#ah-maps">AH Maps</a>
+- <a href="#bh-maps">BH Maps</a>
+- <a href="#eu-maps">EU Maps</a>
+- <a href="#is-maps">IS Maps</a>
+- <a href="#ly-maps">LY Maps</a>
+- <a href="#se-maps">SE Maps</a>
+- <a href="#ss-maps">SS Maps</a>
+- <a href="#vk-maps">VK Maps</a>
 
 ## AH Maps
 | Area | Run |
